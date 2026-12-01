@@ -25,6 +25,39 @@ def get_api_key() -> str | None:
     return secret_key or os.getenv("SARVAM_API_KEY")
 
 
+def get_app_password() -> str | None:
+    """Read the app access password from Streamlit secrets or the environment."""
+    load_dotenv()
+    try:
+        secret_password = st.secrets.get("APP_PASSWORD")
+    except (FileNotFoundError, AttributeError):
+        secret_password = None
+    return secret_password or os.getenv("APP_PASSWORD")
+
+
+def check_password() -> bool:
+    """Show a login form and return True only after a valid password is entered."""
+    password = get_app_password()
+    if not password:
+        st.error("App access is not configured. Set `APP_PASSWORD` in your deployment secrets.")
+        return False
+
+    if st.session_state.get("authenticated", False):
+        return True
+
+    st.title("Sign in")
+    with st.form("login_form"):
+        entered_password = st.text_input("App password", type="password")
+        submitted = st.form_submit_button("Continue", width="stretch")
+
+    if submitted:
+        if entered_password == password:
+            st.session_state["authenticated"] = True
+            st.rerun()
+        st.error("Incorrect password.")
+    return False
+
+
 def initialize_state() -> None:
     st.session_state.setdefault("messages", [])
     st.session_state.setdefault("history_store", {})
@@ -70,6 +103,9 @@ def usage_for(reply) -> dict[str, int | None]:
 
 st.set_page_config(page_title="Sarvam AI Chat", page_icon=":material/forum:")
 initialize_state()
+
+if not check_password():
+    st.stop()
 
 with st.sidebar:
     st.header("Token usage")
