@@ -11,8 +11,8 @@ from langchain_sarvam import ChatSarvam
 
 
 MODEL_NAME = "sarvam-105b"
-MAX_OUTPUT_TOKENS = 2000
-SYSTEM_PROMPT = "You are a helpful mentor with patience. Give practical examples and explain the things like how we explain to todlers."
+MAX_OUTPUT_TOKENS = 6000
+SYSTEM_PROMPT = "Be kind and positive"
 
 
 def get_api_key() -> str | None:
