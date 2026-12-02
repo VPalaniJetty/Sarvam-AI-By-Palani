@@ -11,8 +11,7 @@ from langchain_sarvam import ChatSarvam
 
 
 MODEL_NAME = "sarvam-105b"
-MAX_OUTPUT_TOKENS = 6000
-SYSTEM_PROMPT = "Be kind and positive"
+MAX_OUTPUT_TOKENS = 10000
 
 
 def get_api_key() -> str | None:
@@ -45,7 +44,7 @@ def check_password() -> bool:
     if st.session_state.get("authenticated", False):
         return True
 
-    st.title("Sign in")
+    st.title("App Password")
     with st.form("login_form"):
         entered_password = st.text_input("App password", type="password")
         submitted = st.form_submit_button("Continue", width="stretch")
@@ -62,6 +61,8 @@ def initialize_state() -> None:
     st.session_state.setdefault("messages", [])
     st.session_state.setdefault("history_store", {})
     st.session_state.setdefault("usage_totals", {"input": 0, "output": 0, "total": 0})
+    st.session_state.setdefault("chat_started", False)
+    st.session_state.setdefault("system_prompt", "")
 
 
 def get_history(session_id: str) -> InMemoryChatMessageHistory:
@@ -71,7 +72,7 @@ def get_history(session_id: str) -> InMemoryChatMessageHistory:
     return store[session_id]
 
 
-def build_chat(api_key: str) -> RunnableWithMessageHistory:
+def build_chat(api_key: str, system_prompt: str) -> RunnableWithMessageHistory:
     model = ChatSarvam(
         api_key=api_key,
         model=MODEL_NAME,
@@ -79,7 +80,7 @@ def build_chat(api_key: str) -> RunnableWithMessageHistory:
     )
     prompt = ChatPromptTemplate.from_messages(
         [
-            ("system", SYSTEM_PROMPT),
+            ("system", system_prompt),
             MessagesPlaceholder(variable_name="history"),
             ("human", "{question}"),
         ]
@@ -120,9 +121,31 @@ with st.sidebar:
         st.session_state["messages"] = []
         st.session_state["history_store"] = {}
         st.session_state["usage_totals"] = {"input": 0, "output": 0, "total": 0}
+        st.session_state["chat_started"] = False
+        st.session_state["system_prompt"] = ""
         st.rerun()
 
 st.title("Palani AI")
+if not st.session_state["chat_started"]:
+    st.caption("Set the assistant's instructions before starting a chat.")
+    with st.form("chat_setup_form"):
+        system_prompt = st.text_area(
+            "System prompt",
+            placeholder="Describe how you want the assistant to respond.",
+            height=180,
+            help="These instructions guide the assistant throughout this chat.",
+        )
+        start_chat = st.form_submit_button("Start chat", type="primary", width="stretch")
+
+    if start_chat:
+        if not system_prompt.strip():
+            st.error("Enter a system prompt before starting the chat.")
+        else:
+            st.session_state["system_prompt"] = system_prompt.strip()
+            st.session_state["chat_started"] = True
+            st.rerun()
+    st.stop()
+
 st.caption("Ask a question. The assistant remembers earlier messages in this chat.")
 
 for message in st.session_state["messages"]:
@@ -149,7 +172,7 @@ if question := st.chat_input("Ask about anything here"):
     with st.chat_message("assistant"):
         with st.spinner("Thinking…"):
             try:
-                chat = build_chat(api_key)
+                chat = build_chat(api_key, st.session_state["system_prompt"])
                 reply = chat.invoke(
                     {"question": question},
                     config={"configurable": {"session_id": "current-chat"}},
@@ -158,10 +181,10 @@ if question := st.chat_input("Ask about anything here"):
                 usage = usage_for(reply)
                 st.markdown(answer)
                 with st.expander("Token usage for this reply"):
-                    a, b, c = st.columns(3)
-                    a.metric("Input", usage["input"] if usage["input"] is not None else "—")
-                    b.metric("Output", usage["output"] if usage["output"] is not None else "—")
-                    c.metric("Total", usage["total"] if usage["total"] is not None else "—")
+                    d, e, f = st.columns(3)
+                    d.metric("Input", usage["input"] if usage["input"] is not None else "—")
+                    e.metric("Output", usage["output"] if usage["output"] is not None else "—")
+                    f.metric("Total", usage["total"] if usage["total"] is not None else "—")
                 for key, value in usage.items():
                     if value is not None:
                         st.session_state["usage_totals"][key] += value
